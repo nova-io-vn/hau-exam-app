@@ -20,6 +20,7 @@ export function authErrorMessage(error: unknown, fallback = 'Không thể hoàn 
   if (messages[normalized.code]) return messages[normalized.code];
   if (normalized.kind === 'NETWORK') return messages.COMMON_NETWORK;
   if (normalized.kind === 'TIMEOUT') return messages.COMMON_TIMEOUT;
+  if (normalized.kind === 'CONFIGURATION') return normalized.message;
   if (normalized.kind === 'FORBIDDEN') return normalized.message || 'Tài khoản chưa được kích hoạt hoặc không có quyền truy cập.';
   if (normalized.kind === 'SERVER') return messages.INTERNAL_ERROR;
   return fallback;

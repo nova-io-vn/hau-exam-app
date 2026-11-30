@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/NAVIGATION.md`
-
 # Mobile Navigation
 
 ## Auth Stack

@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/DEVICE-INTEGRATION.md`
-
 # Device Integration
 
 ## Camera/Photo Library

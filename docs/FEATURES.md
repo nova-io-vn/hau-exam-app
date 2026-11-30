@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/FEATURES.md`
-
 # Mobile Feature Scope
 
 ## Auth

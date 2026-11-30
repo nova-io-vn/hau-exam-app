@@ -1,16 +1,77 @@
-/* eslint-disable react-hooks/set-state-in-effect -- preserve existing async review-loading behavior. */
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { AppScreen, Card, StatusBadge } from '@/src/components/ui';
 import { AppHeader, EmptyState, ErrorState, LoadingIndicator } from '@/src/components/shared';
 import { normalizeError } from '@/src/services/api/errors';
-import { colors, spacing, typography } from '@/src/theme/tokens';
+import { fonts, spacing, typography } from '@/src/theme/tokens';
+import { useThemeColors } from '@/src/theme/useThemeColors';
 import { questionApi, type Question } from '@/src/features/questions/api/questionApi';
 
-function reviewError(error: unknown) { const normalized = normalizeError(error); return normalized.kind === 'FORBIDDEN' ? 'Bạn không có quyền xem câu hỏi ngoài phạm vi Khoa của mình.' : normalized.message; }
-function submittedAt(question: Question) { return question.reviewHistory.find(history => history.action === 'SUBMITTED')?.timestamp || question.updatedAt; }
+export function ReviewScreen() {
+  const router = useRouter();
+  const colors = useThemeColors();
+  const [items, setItems] = useState<Question[]>();
+  const [subjects, setSubjects] = useState<Map<string, string>>(new Map());
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const load = useCallback(async (refresh = false) => {
+    if (refresh) setRefreshing(true);
+    setError('');
+    try {
+      const page = await questionApi.search({ status: 'PENDING_REVIEW', page: 0, size: 20 });
+      setItems(page.items);
+    } catch (cause) {
+      const issue = normalizeError(cause);
+      setError(issue.kind === 'FORBIDDEN' ? 'Bạn không có quyền xem hàng đợi này.' : issue.message);
+    } finally {
+      if (refresh) setRefreshing(false);
+    }
+  }, []);
 
-export function ReviewScreen() { const router = useRouter(); const [items, setItems] = useState<Question[]>([]); const [loading, setLoading] = useState(true); const [refreshing, setRefreshing] = useState(false); const [error, setError] = useState<string | null>(null); const load = useCallback(async (isRefresh = false) => { if (isRefresh) setRefreshing(true); else setLoading(true); setError(null); try { setItems((await questionApi.search({ status: 'PENDING_REVIEW', page: 0, size: 20 })).items); } catch (cause) { setError(reviewError(cause)); } finally { setLoading(false); setRefreshing(false); } }, []); useEffect(() => { void load(); }, [load]); if (loading) return <RoleReviewScreen><LoadingIndicator label="Đang tải hàng đợi phê duyệt" /></RoleReviewScreen>; return <RoleReviewScreen><View style={styles.scopeNote}><Text style={styles.scopeText}>Chỉ hiển thị câu hỏi trong phạm vi Khoa của bạn.</Text></View>{error ? <ErrorState title={error} onRetry={() => void load()} /> : <FlatList data={items} keyExtractor={item => item.id} contentContainerStyle={items.length ? styles.list : styles.emptyList} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.accent} />} renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/review/[id]', params: { id: item.id } })}><Card><Text numberOfLines={3} style={styles.preview}>{item.content}</Text><Text style={styles.meta}>Người tạo: {item.createdBy}</Text><Text style={styles.meta}>Môn: {item.subjectId} • Chủ đề: {item.topicId || '—'}</Text><View style={styles.badges}><StatusBadge label={item.difficulty} /><StatusBadge label={item.source} /><Text style={styles.meta}>Gửi ngày {new Date(submittedAt(item)).toLocaleDateString('vi-VN')}</Text></View></Card></Pressable>} ListEmptyComponent={<EmptyState title="Hàng đợi đang trống" description="Hiện không có câu hỏi chờ phê duyệt trong phạm vi Khoa." />} />}</RoleReviewScreen>; }
-function RoleReviewScreen({ children }: { children: React.ReactNode }) { return <AppScreen><AppHeader title="Duyệt câu hỏi" subtitle="Quản trị viên chuyên môn" />{children}</AppScreen>; }
-const styles = StyleSheet.create({ scopeNote: { backgroundColor: colors.muted, borderRadius: 8, marginBottom: spacing.md, padding: spacing.md }, scopeText: { color: colors.textSecondary, fontSize: typography.caption }, list: { gap: spacing.md, paddingBottom: spacing.xl }, emptyList: { flexGrow: 1 }, preview: { color: colors.text, fontSize: typography.body, fontWeight: '600' }, meta: { color: colors.textSecondary, fontSize: typography.caption, marginTop: spacing.sm }, badges: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md } });
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => {
+    let active = true;
+    void questionApi.subjects().then(list => {
+      if (active) setSubjects(new Map(list.map(item => [item.id, item.name])));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <AppScreen>
+      <AppHeader title="Câu hỏi chờ duyệt" />
+      {!!error ? <ErrorState title={error} onRetry={() => void load()} />
+        : !items ? <LoadingIndicator label="Đang tải hàng đợi" />
+        : <FlatList data={items} keyExtractor={item => item.id} contentContainerStyle={items.length ? styles.list : styles.emptyList}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.accent} />}
+          renderItem={({ item }) => {
+            const subject = subjects.get(item.subjectId);
+            return (
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/review/[id]', params: { id: item.id } })}>
+                <Card style={styles.card}>
+                  <View style={styles.copy}>
+                    {subject && <Text numberOfLines={1} style={[styles.meta, { color: colors.textSecondary }]}>{subject}</Text>}
+                    <Text numberOfLines={2} style={[styles.preview, { color: colors.text }]}>{item.content.replace(/\s+/g, ' ').trim()}</Text>
+                    <View style={styles.badges}><StatusBadge label={item.difficulty} /><StatusBadge label={item.source} /></View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.accent} />
+                </Card>
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={<EmptyState title="Hàng đợi đang trống" description="Chưa có câu hỏi cần duyệt trong khoa của bạn." />} />}
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.sm, paddingBottom: spacing.md },
+  emptyList: { flexGrow: 1 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  preview: { fontFamily: fonts.semibold, fontSize: typography.label, lineHeight: 22 },
+  meta: { fontFamily: fonts.regular, fontSize: typography.caption, lineHeight: 18 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+});

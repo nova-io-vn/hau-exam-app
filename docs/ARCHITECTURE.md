@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/ARCHITECTURE.md`
-
 # Mobile Architecture
 
 > Bản tiếng Việt phục vụ bàn giao nằm tại [KIEN-TRUC-MOBILE.md](KIEN-TRUC-MOBILE.md).

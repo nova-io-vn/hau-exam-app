@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/API-INTEGRATION.md`
-
 # Mobile API Integration
 
 Tất cả HTTP request chỉ tới Gateway base URL.

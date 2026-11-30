@@ -18,7 +18,11 @@ on:
       - "eas.json"
       - "tsconfig.json"
       - "eslint.config.js"
+      - ".npmrc"
       - ".github/workflows/mobile-ci.yml"
+
+  pull_request:
+    branches: [main]
 
   workflow_dispatch:
 
@@ -50,7 +54,7 @@ jobs:
         run: npm ci
 
       - name: Expo Doctor
-        run: npx expo-doctor
+        run: npx --yes expo-doctor@1.21.9
 
       - name: TypeScript check
         run: npm run typecheck

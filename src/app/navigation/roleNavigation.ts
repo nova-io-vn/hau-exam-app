@@ -1,15 +1,12 @@
 export type MobileRole = 'SYSTEM_ADMIN' | 'SUBJECT_ADMIN' | 'USER';
 
-export type MobileTabName = 'index' | 'questions' | 'ai' | 'documents' | 'messages' | 'notifications' | 'more';
+export const primaryTabs = ['index', 'questions', 'messages', 'more'] as const;
+export type PrimaryTab = (typeof primaryTabs)[number];
 
-export const tabsByRole: Record<MobileRole, readonly MobileTabName[]> = {
-  SYSTEM_ADMIN: ['index', 'questions', 'messages', 'notifications', 'more'],
-  SUBJECT_ADMIN: ['index', 'questions', 'messages', 'notifications', 'more'],
-  USER: ['index', 'questions', 'ai', 'messages', 'more'],
-};
+const sharedLabels = { index: 'Tổng quan', messages: 'Tin nhắn', more: 'Thêm' };
 
-export const tabLabelsByRole: Record<MobileRole, Partial<Record<MobileTabName, string>>> = {
-  SYSTEM_ADMIN: { index: 'Tổng quan', questions: 'Giảng viên', messages: 'Tin nhắn', notifications: 'Thông báo', more: 'Thêm' },
-  SUBJECT_ADMIN: { index: 'Tổng quan', questions: 'Chờ duyệt', messages: 'Tin nhắn', notifications: 'Thông báo', more: 'Thêm' },
-  USER: { index: 'Tổng quan', questions: 'Câu hỏi', ai: 'Kute', messages: 'Tin nhắn', more: 'Thêm' },
+export const tabLabelsByRole: Record<MobileRole, Record<PrimaryTab, string>> = {
+  SYSTEM_ADMIN: { ...sharedLabels, questions: 'Hệ thống' },
+  SUBJECT_ADMIN: { ...sharedLabels, questions: 'Chờ duyệt' },
+  USER: { ...sharedLabels, questions: 'Câu hỏi' },
 };

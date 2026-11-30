@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/SECURITY.md`
-
 # Mobile Security
 
 - Không lưu password.

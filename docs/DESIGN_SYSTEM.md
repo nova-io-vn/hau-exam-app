@@ -1,5 +1,3 @@
-> **Vị trí đặt file:** `mobile/docs/DESIGN_SYSTEM.md`
-
 # Mobile Design System
 
 Mobile dùng cùng nhận diện với HAU Exam Web:

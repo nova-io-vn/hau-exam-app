@@ -27,5 +27,5 @@ export const aiApi = {
   sendMessage: (id: string, content: string) => api.post<ChatMessage>(`/api/v1/ai/chat/conversations/${id}/messages`, { content }),
   deleteConversation: (id: string) => api.delete(`/api/v1/ai/chat/conversations/${id}`),
   attachDocument: (id: string, documentId: string) => api.post<string[]>(`/api/v1/ai/chat/conversations/${id}/documents`, { documentId }),
-  systemHelp:(message:string)=>api.post<SystemHelpResult>('/api/v1/ai/system-help',{message}),
+  systemHelp:(message:string,previousQuestion?:string)=>api.post<SystemHelpResult>('/api/v1/ai/system-help',{message,previousQuestion}),
 };

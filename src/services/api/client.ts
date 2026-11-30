@@ -63,8 +63,15 @@ export async function request<T>(path: string, options: ApiRequestOptions = {}):
     throw new ApiError({ kind: 'NETWORK', code: 'COMMON_NETWORK', message: 'Không thể kết nối máy chủ.' });
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abortFromCaller); }
   if (response.status === 401 && !skipRefresh) {
-    try { await refreshAccessToken(); return request<T>(path, { ...options, skipRefresh: true }); }
-    catch { await clearTokens(); sessionExpiredHandler?.(); throw new ApiError({ kind: 'UNAUTHORIZED', code: 'SESSION_EXPIRED', message: 'Phiên đăng nhập đã hết hạn.' }); }
+    try {
+      await refreshAccessToken();
+    } catch (error) {
+      if (!(error instanceof ApiError) || ![400, 401, 403].includes(error.status ?? 0) && error.code !== 'SESSION_EXPIRED') throw error;
+      await clearTokens();
+      sessionExpiredHandler?.();
+      throw new ApiError({ kind: 'UNAUTHORIZED', code: 'SESSION_EXPIRED', message: 'Phiên đăng nhập đã hết hạn.' });
+    }
+    return request<T>(path, { ...options, skipRefresh: true });
   }
   let payload: ApiResponse<T> | null = null;
   try { payload = await response.json(); } catch { /* empty response */ }
