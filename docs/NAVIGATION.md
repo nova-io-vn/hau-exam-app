@@ -10,6 +10,9 @@ Home, Questions, AI, Notifications, Profile.
 Home, Review, Questions, Notifications, Profile.
 
 ## SYSTEM_ADMIN
-Chỉ expose các thao tác mobile có giá trị thực tế; quản trị bảng lớn vẫn Web-first.
+Tabs: Home, Approvals, Users, Notifications, Profile. The More tab adds faculties, contact requests, AI jobs, Kute documents, email settings and Telegram. Excel import, Cloudinary/Vercel settings and Kute retrieval debug stay Web-first.
+
+## SUBJECT_ADMIN tools (More tab)
+Exams and matrices, faculty question bank, subjects/chapters/topics, knowledge coverage, Telegram.
 
 Notification deep-link tới Question/AI Job/Exam phải kiểm tra auth/authorization và dữ liệu tồn tại trước khi mở.

@@ -8,7 +8,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { AppScreen, Button, Select, StatusBadge } from '@/src/components/ui';
 import { AppHeader, EmptyState, ErrorState, LoadingIndicator } from '@/src/components/shared';
 import { normalizeError } from '@/src/services/api/errors';
-import { colors, fonts, radius, spacing, typography } from '@/src/theme/tokens';
+import { fonts, radius, spacing, typography } from '@/src/theme/tokens';
+import { createThemedStyles } from '@/src/theme/createThemedStyles';
+import { previewText } from '@/src/utils/richText';
 import { questionApi, type CatalogItem, type PageResult, type Question, type QuestionFilters, type QuestionStatus } from '../api/questionApi';
 
 type FilterKey = 'subjectId' | 'chapterId' | 'topicId' | 'difficulty' | 'status' | 'source';
@@ -26,7 +28,9 @@ const folders = [
   { title: 'Đã lưu trữ', status: 'ARCHIVED', icon: 'archive-outline' },
 ] as const;
 
-export function QuestionsScreen() {
+export function QuestionsScreen({ mode = 'mine' }: { mode?: 'mine' | 'bank' }) {
+  const styles = useStyles();
+ 
   const router = useRouter();
   const palette = useThemeColors();
   const [results, setResults] = useState<PageResult<Question>>();
@@ -91,7 +95,7 @@ export function QuestionsScreen() {
 
   return <>
     <AppScreen>
-      <AppHeader title="Câu hỏi của tôi" />
+      <AppHeader title={mode === 'bank' ? 'Ngân hàng câu hỏi' : 'Câu hỏi của tôi'} subtitle={mode === 'bank' ? 'Toàn bộ câu hỏi thuộc khoa' : undefined} />
       <View style={styles.toolbar}>
         <View style={styles.toolbarActions}>
           <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -109,7 +113,7 @@ export function QuestionsScreen() {
       </View>
       {!browsing ? (
         <ScrollView contentContainerStyle={styles.folders}>
-          <Button title="Tạo câu hỏi" icon={<Ionicons name="add" size={22} color={palette.onAccent} />} onPress={() => router.push('/question/create')} />
+          {mode === 'mine' && <Button title="Tạo câu hỏi" icon={<Ionicons name="add" size={22} color={palette.onAccent} />} onPress={() => router.push('/question/create')} />}
           <Text accessibilityRole="header" style={[styles.folderHeading, { color: palette.text }]}>Duyệt theo trạng thái</Text>
           <View style={[styles.folderList, { backgroundColor: palette.surface, borderColor: palette.border }]}>
             {folders.map(item => (
@@ -152,6 +156,8 @@ export function QuestionsScreen() {
 }
 
 function QuestionCard({ question, subject, onPress }: { question: Question; subject?: string; onPress: () => void }) {
+  const styles = useStyles();
+ 
   const palette = useThemeColors();
   const tone = question.status === 'APPROVED' ? 'success' : question.status === 'REJECTED' ? 'danger'
     : question.status === 'DRAFT' || question.status === 'ARCHIVED' ? 'neutral' : 'warning';
@@ -160,7 +166,7 @@ function QuestionCard({ question, subject, onPress }: { question: Question; subj
   }]}>
     <View style={styles.rowBody}>
       {subject && <Text numberOfLines={1} style={[styles.meta, { color: palette.textSecondary }]}>{subject}</Text>}
-      <Text numberOfLines={2} style={[styles.content, { color: palette.text }]}>{question.content.replace(/\s+/g, ' ').trim()}</Text>
+      <Text numberOfLines={2} style={[styles.content, { color: palette.text }]}>{previewText(question.content)}</Text>
       <StatusBadge label={question.status} tone={tone} />
     </View>
     <Ionicons name="chevron-forward" size={18} color={palette.textSecondary} />
@@ -168,6 +174,8 @@ function QuestionCard({ question, subject, onPress }: { question: Question; subj
 }
 
 function FilterSheet({ visible, filters, subjects, chapters, topics, onChange, onApply, onClear, onClose }: { visible: boolean; filters: QuestionFilters; subjects: CatalogItem[]; chapters: CatalogItem[]; topics: CatalogItem[]; onChange: (filters: QuestionFilters) => void; onApply: () => void; onClear: () => void; onClose: () => void }) {
+  const styles = useStyles();
+ 
   const [picker, setPicker] = useState<{ key: FilterKey; title: string; items: { value: string; label: string }[] } | null>(null);
   const catalog = (key: 'subjectId' | 'chapterId' | 'topicId', title: string, items: CatalogItem[]) => setPicker({ key, title, items: items.map(item => ({ value: item.id, label: item.name })) });
   const fixed = (key: Exclude<FilterKey, 'subjectId' | 'chapterId' | 'topicId'>, title: string) => setPicker({ key, title, items: fixedChoices[key].map(value => ({ value, label: labelFor(value) })) });
@@ -219,7 +227,7 @@ function FilterSheet({ visible, filters, subjects, chapters, topics, onChange, o
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   toolbar: { marginBottom: spacing.md },
   toolbarActions: { flexDirection: 'row', gap: spacing.sm },
   search: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md },
@@ -247,4 +255,4 @@ const styles = StyleSheet.create({
   sheetActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   choice: { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md },
   choiceText: { color: colors.text, fontFamily: fonts.regular, fontSize: typography.body },
-});
+}));

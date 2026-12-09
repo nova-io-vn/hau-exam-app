@@ -32,6 +32,8 @@ export const questionApi = {
     return api.post<StoredImage>(`/api/v1/questions/images?kind=${kind}`, body);
   },
   submit: (id: string) => api.post<Question>(`/api/v1/questions/${id}/submit`),
+  archive: (id: string) => api.post<Question>(`/api/v1/questions/${id}/archive`),
+  restore: (id: string) => api.post<Question>(`/api/v1/questions/${id}/restore`),
   approve: (id: string, comment?: string) => api.post<Question>(`/api/v1/questions/${id}/approve`, comment ? { reason: comment } : undefined),
   reject: (id: string, reason: string) => api.post<Question>(`/api/v1/questions/${id}/reject`, { reason }),
   requestRevision: (id: string, reason: string) => api.post<Question>(`/api/v1/questions/${id}/request-revision`, { reason }),

@@ -1,1 +1,2 @@
-import {RoleGate} from '@/src/app/navigation/RoleGate';import {NotAvailableScreen} from '@/src/components/shared';export default function Faculties(){return <RoleGate roles={['SYSTEM_ADMIN']}><NotAvailableScreen title="Quản lý khoa"/></RoleGate>}
+import { FacultiesScreen } from '@/src/features/admin/screens/FacultiesScreen';
+export default FacultiesScreen;

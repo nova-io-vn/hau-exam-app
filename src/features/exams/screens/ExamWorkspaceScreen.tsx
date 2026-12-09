@@ -1,39 +1,108 @@
-/* eslint-disable react-hooks/set-state-in-effect -- preserve existing async screen-loading behavior. */
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { useRouter } from 'expo-router';
-import { AppScreen, Card, StatusBadge } from '@/src/components/ui';
-import { AppHeader, EmptyState, ErrorState, LoadingIndicator } from '@/src/components/shared';
-import { normalizeError } from '@/src/services/api/errors';
-import { colors, spacing, typography } from '@/src/theme/tokens';
-import { examApi, type ExamMatrix, type GeneratedExam } from '../api/examApi';
+import { useCallback, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppScreen, Card, SegmentedControl, StatusBadge } from '@/src/components/ui';
+import { AppHeader, EmptyState, ErrorState, ListSkeleton } from '@/src/components/shared';
 import { RoleGate } from '@/src/app/navigation/RoleGate';
+import { useSubjects } from '@/src/features/catalog/useCatalog';
+import { useResource } from '@/src/hooks/useResource';
+import { createThemedStyles } from '@/src/theme/createThemedStyles';
+import { fonts, radius, spacing, typography } from '@/src/theme/tokens';
+import { useThemeColors } from '@/src/theme/useThemeColors';
+import { examApi } from '../api/examApi';
+import { formatDateTime } from '@/src/utils/format';
 
 export function ExamWorkspaceScreen() {
   return <RoleGate roles={['SUBJECT_ADMIN']}><ExamWorkspaceContent /></RoleGate>;
 }
 
 function ExamWorkspaceContent() {
+  const styles = useStyles();
+  const colors = useThemeColors();
   const router = useRouter();
-  const [matrices, setMatrices] = useState<ExamMatrix[]>([]);
-  const [exams, setExams] = useState<GeneratedExam[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try { const [matrixResult, examResult] = await Promise.all([examApi.listMatrices(), examApi.listExams()]); setMatrices(matrixResult); setExams(examResult); }
-    catch (cause) { setError(normalizeError(cause).message); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-  if (loading) return <AppScreen><AppHeader title="Ma trận và bộ đề" /><LoadingIndicator label="Đang tải dữ liệu đề thi" /></AppScreen>;
-  if (error) return <AppScreen><AppHeader title="Ma trận và bộ đề" /><ErrorState title={error} onRetry={() => void load()} /></AppScreen>;
-  return <AppScreen scroll><AppHeader title="Ma trận và bộ đề" subtitle="Chỉ xem và xem trước dữ liệu hiện có" />
-    <Text style={styles.section}>Ma trận đề</Text>
-    {matrices.length ? matrices.map(matrix => <Pressable key={matrix.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/exams/matrix/[id]', params: { id: matrix.id } })}><Card><Text style={styles.title}>{matrix.name}</Text><Text style={styles.meta}>Môn học {matrix.subjectId} · {matrix.totalQuestions} câu</Text><StatusBadge label={`${matrix.rules.length} quy tắc`} tone="neutral" /></Card></Pressable>) : <EmptyState title="Chưa có ma trận đề" description="Ma trận sẽ hiển thị khi backend trả về dữ liệu trong phạm vi Khoa." />}
-    <Text style={styles.section}>Bộ đề đã sinh</Text>
-    {exams.length ? exams.map(exam => <Pressable key={exam.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/exams/[id]', params: { id: exam.id } })}><Card><Text style={styles.title}>{exam.name}</Text><Text style={styles.meta}>Môn học {exam.subjectId} · {exam.versions.length} phiên bản</Text><Text style={styles.meta}>Tạo lúc {new Date(exam.createdAt).toLocaleString('vi-VN')}</Text></Card></Pressable>) : <EmptyState title="Chưa có bộ đề" description="Bộ đề đã sinh sẽ hiển thị tại đây." />}
+  const [tab, setTab] = useState<'exams' | 'matrices'>('exams');
+  const { subjectName } = useSubjects();
+  const { data, error, loading, refreshing, reload, refresh } = useResource(async () => {
+    const [matrices, exams] = await Promise.all([examApi.listMatrices(), examApi.listExams()]);
+    return { matrices: [...matrices].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), exams: [...exams].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
+  });
+  // Lists change after creating a matrix or an exam on another screen; refresh when returning.
+  const firstFocus = useRef(true);
+  useFocusEffect(useCallback(() => { if (firstFocus.current) { firstFocus.current = false; return; } void refresh(); }, [refresh]));
+
+  const actions = <View style={styles.actions}>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/exams/generate')} style={({ pressed }) => [styles.action, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
+      <Ionicons name="sparkles-outline" size={20} color={colors.onAccent} accessible={false} />
+      <Text style={[styles.actionTitle, { color: colors.onAccent }]}>Tạo đề thi</Text>
+      <Text style={[styles.actionText, { color: colors.onAccent }]}>Sinh nhiều mã đề từ ma trận</Text>
+    </Pressable>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/exams/matrix/new')} style={({ pressed }) => [styles.action, { backgroundColor: colors.surface, borderColor: colors.borderLight, borderWidth: StyleSheet.hairlineWidth }, pressed && styles.pressed]}>
+      <Ionicons name="grid-outline" size={20} color={colors.accent} accessible={false} />
+      <Text style={[styles.actionTitle, { color: colors.text }]}>Tạo ma trận</Text>
+      <Text style={[styles.actionText, { color: colors.textSecondary }]}>Phân bổ câu theo chương, độ khó</Text>
+    </Pressable>
+  </View>;
+
+  return <AppScreen scroll refreshing={refreshing} onRefresh={refresh}>
+    <AppHeader eyebrow="Đề thi" title="Ma trận và đề thi" subtitle="Lập ma trận, sinh mã đề và xuất PDF theo mẫu của trường." />
+    {actions}
+    <SegmentedControl value={tab} onChange={setTab} options={[{ value: 'exams', label: `Đề thi${data ? ` (${data.exams.length})` : ''}` }, { value: 'matrices', label: `Ma trận${data ? ` (${data.matrices.length})` : ''}` }]} />
+    <View style={styles.list}>
+      {loading && !data ? <ListSkeleton /> : error && !data ? <ErrorState title={error} onRetry={() => void reload()} /> : tab === 'exams' ? (
+        data?.exams.length ? data.exams.map(exam => <Pressable key={exam.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/exams/[id]', params: { id: exam.id } })} style={({ pressed }) => pressed && styles.pressed}>
+          <Card style={styles.card}>
+            <View style={styles.cardTop}>
+              <View style={[styles.badgeIcon, { backgroundColor: colors.accentSoft }]}><Ionicons name="document-text-outline" size={20} color={colors.accent} accessible={false} /></View>
+              <View style={styles.copy}>
+                <Text numberOfLines={2} style={styles.title}>{exam.name}</Text>
+                <Text numberOfLines={1} style={styles.meta}>{subjectName(exam.subjectId)}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} accessible={false} />
+            </View>
+            <View style={styles.chips}>
+              {exam.examCode ? <StatusBadge label={exam.examCode} /> : null}
+              <StatusBadge label={`${exam.versions.length} mã đề`} tone="success" />
+              {exam.durationMinutes ? <StatusBadge label={`${exam.durationMinutes} phút`} /> : null}
+            </View>
+            <Text style={styles.meta}>Tạo lúc {formatDateTime(exam.createdAt)}</Text>
+          </Card>
+        </Pressable>) : <EmptyState icon="document-text-outline" title="Chưa có đề thi" description="Tạo đề thi từ một ma trận để bắt đầu." />
+      ) : (
+        data?.matrices.length ? data.matrices.map(matrix => <Pressable key={matrix.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/exams/matrix/[id]', params: { id: matrix.id } })} style={({ pressed }) => pressed && styles.pressed}>
+          <Card style={styles.card}>
+            <View style={styles.cardTop}>
+              <View style={[styles.badgeIcon, { backgroundColor: colors.successSoft }]}><Ionicons name="grid-outline" size={20} color={colors.success} accessible={false} /></View>
+              <View style={styles.copy}>
+                <Text numberOfLines={2} style={styles.title}>{matrix.name}</Text>
+                <Text numberOfLines={1} style={styles.meta}>{subjectName(matrix.subjectId)}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} accessible={false} />
+            </View>
+            <View style={styles.chips}>
+              <StatusBadge label={`${matrix.totalQuestions} câu`} tone="success" />
+              <StatusBadge label={`${matrix.rules.length} quy tắc`} />
+            </View>
+            <Text style={styles.meta}>Cập nhật {formatDateTime(matrix.updatedAt)}</Text>
+          </Card>
+        </Pressable>) : <EmptyState icon="grid-outline" title="Chưa có ma trận" description="Ma trận quy định số câu theo chương và độ khó cho mỗi mã đề." />
+      )}
+    </View>
   </AppScreen>;
 }
 
-const styles = StyleSheet.create({ section: { color: colors.text, fontSize: typography.heading, fontWeight: '700', marginBottom: spacing.sm, marginTop: spacing.md }, title: { color: colors.text, fontSize: typography.body, fontWeight: '700' }, meta: { color: colors.textSecondary, fontSize: typography.caption, marginTop: spacing.sm } });
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  actions: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
+  action: { flex: 1, gap: spacing.xs, borderRadius: radius.lg, padding: spacing.lg, minHeight: 112 },
+  actionTitle: { fontFamily: fonts.bold, fontSize: typography.body, lineHeight: 22, marginTop: spacing.xs },
+  actionText: { fontFamily: fonts.regular, fontSize: typography.caption, lineHeight: 17, opacity: 0.9 },
+  pressed: { opacity: 0.85 },
+  list: { gap: spacing.md, marginTop: spacing.lg },
+  card: { gap: spacing.md },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  badgeIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0, gap: 2 },
+  title: { color: colors.text, fontFamily: fonts.bold, fontSize: typography.body, lineHeight: 22 },
+  meta: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: typography.caption, lineHeight: 17 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+}));

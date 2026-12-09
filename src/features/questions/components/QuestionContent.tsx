@@ -6,6 +6,7 @@ import { fonts, radius, spacing, typography } from '@/src/theme/tokens';
 import { useThemeColors } from '@/src/theme/useThemeColors';
 import { labelFor } from '@/src/utils/labels';
 import type { Question } from '../api/questionApi';
+import { plainText } from '@/src/utils/richText';
 
 export function QuestionContent({ question }: { question: Question }) {
   const palette = useThemeColors();
@@ -15,7 +16,7 @@ export function QuestionContent({ question }: { question: Question }) {
         <StatusBadge label={question.status} tone={question.status === 'APPROVED' ? 'success' : 'neutral'} />
         <StatusBadge label={question.difficulty} />
       </View>
-      <Text style={[styles.prompt, { color: palette.text }]}>{question.content}</Text>
+      <Text style={[styles.prompt, { color: palette.text }]}>{plainText(question.content)}</Text>
       {!!question.imageUrl && <Image accessibilityLabel="Ảnh câu hỏi" source={question.imageUrl} contentFit="contain" style={styles.illustration} />}
       <Text accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Phương án trả lời</Text>
       {question.options.map(option => (
@@ -28,7 +29,7 @@ export function QuestionContent({ question }: { question: Question }) {
               <Text style={[styles.heading, { color: option.correct ? palette.surface : palette.accent }]}>{option.label}</Text>
             </View>
             <View style={styles.optionCopy}>
-              {!!option.content && <Text style={[styles.body, { color: palette.text }]}>{option.content}</Text>}
+              {!!option.content && <Text style={[styles.body, { color: palette.text }]}>{plainText(option.content)}</Text>}
               {option.correct && <Text style={[styles.meta, { color: palette.success }]}>Đáp án đúng</Text>}
             </View>
             {option.correct && <Ionicons name="checkmark-circle" size={20} color={palette.success} accessible={false} />}

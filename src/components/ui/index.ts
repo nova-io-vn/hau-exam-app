@@ -6,3 +6,5 @@ export { Card } from './Card';
 export { StatusBadge } from './StatusBadge';
 export { Select } from './Select';
 export { ConfirmModal } from './ConfirmModal';
+export { BottomSheet, ChoiceSheet, type Choice } from './Sheet';
+export { InfoGrid, ListGroup, ListItem, Notice, SectionHeader, SegmentedControl, StatTile, Stepper, SwitchRow } from './Blocks';

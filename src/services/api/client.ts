@@ -12,6 +12,14 @@ let sessionExpiredHandler: (() => void) | null = null;
 export function setAccessToken(token: string | null) { accessToken = token; }
 export function getAccessToken() { return accessToken; }
 export function registerSessionExpiredHandler(handler: (() => void) | null) { sessionExpiredHandler = handler; return () => { if (sessionExpiredHandler === handler) sessionExpiredHandler = null; }; }
+// Rate limits answer 429, sometimes with an empty body from the gateway; show Vietnamese text instead.
+function tooManyRequestsMessage(status: number, code?: string) {
+  if (code === 'TOO_MANY_LOGIN_ATTEMPTS') return 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.';
+  if (code === 'AI_USAGE_LIMIT_EXCEEDED') return 'Bạn đã dùng AI quá nhiều trong một giờ. Vui lòng thử lại sau.';
+  if (status === 429) return 'Bạn thao tác quá nhanh. Vui lòng chờ một lát rồi thử lại.';
+  return undefined;
+}
+
 export async function getRefreshToken() { return secureStorage.getItem(refreshKey); }
 export async function saveRefreshToken(token: string) { await secureStorage.setItem(refreshKey, token); }
 export async function clearTokens() { accessToken = null; await secureStorage.deleteItem(refreshKey); }
@@ -75,7 +83,7 @@ export async function request<T>(path: string, options: ApiRequestOptions = {}):
   }
   let payload: ApiResponse<T> | null = null;
   try { payload = await response.json(); } catch { /* empty response */ }
-  if (!response.ok || payload?.success === false) throw new ApiError({ kind: errorKind(response.status), code: payload?.code || `HTTP_${response.status}`, message: payload?.message || 'Yêu cầu không thành công.', status: response.status, correlationId: payload?.correlationId });
+  if (!response.ok || payload?.success === false) throw new ApiError({ kind: errorKind(response.status), code: payload?.code || `HTTP_${response.status}`, message: tooManyRequestsMessage(response.status, payload?.code) ?? (payload?.message || 'Yêu cầu không thành công.'), status: response.status, correlationId: payload?.correlationId });
   return (payload?.data ?? payload) as T;
 }
 

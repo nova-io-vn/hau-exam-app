@@ -1,8 +1,30 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AuthLayout } from '@/src/features/auth/components/AuthLayout';
-import { Button, Card } from '@/src/components/ui';
-import { colors, spacing, typography } from '@/src/theme/tokens';
+import { Button } from '@/src/components/ui';
+import { fonts, radius, spacing } from '@/src/theme/tokens';
+import { useThemeColors } from '@/src/theme/useThemeColors';
 
-export function PendingApprovalScreen() { const router = useRouter(); return <AuthLayout title="Đang chờ phê duyệt" description="Đăng ký của bạn đã được tiếp nhận."><Card><View style={styles.content}><Text style={styles.title}>Tài khoản đang chờ phê duyệt.</Text><Text style={styles.body}>Quản trị viên hệ thống sẽ kiểm tra thông tin trước khi bạn có thể đăng nhập vào HAU EXAM.</Text><Button title="Về đăng nhập" onPress={() => router.replace('/(auth)/login')} /></View></Card></AuthLayout>; }
-const styles = StyleSheet.create({ content: { gap: spacing.md }, title: { color: colors.text, fontSize: typography.body, fontWeight: '700' }, body: { color: colors.textSecondary, fontSize: typography.body, lineHeight: 24 } });
+export function PendingApprovalScreen() {
+  const router = useRouter();
+  const colors = useThemeColors();
+
+  return (
+    <AuthLayout variant="pending" title="Đang chờ phê duyệt"
+      description="Quản trị viên hệ thống đang xem xét thông tin đăng ký của bạn.">
+      <View style={[styles.notice, { backgroundColor: colors.muted }]}>
+        <Ionicons name="information-circle-outline" size={21} color={colors.accent} accessible={false} />
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          Bạn có thể đăng nhập sau khi tài khoản được phê duyệt.
+        </Text>
+      </View>
+      <Button title="Về đăng nhập" onPress={() => router.replace('/(auth)/login')} />
+    </AuthLayout>
+  );
+}
+
+const styles = StyleSheet.create({
+  notice: { borderRadius: radius.md, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  body: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
+});

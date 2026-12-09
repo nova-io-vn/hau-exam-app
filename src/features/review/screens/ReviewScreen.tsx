@@ -8,6 +8,7 @@ import { normalizeError } from '@/src/services/api/errors';
 import { fonts, spacing, typography } from '@/src/theme/tokens';
 import { useThemeColors } from '@/src/theme/useThemeColors';
 import { questionApi, type Question } from '@/src/features/questions/api/questionApi';
+import { previewText } from '@/src/utils/richText';
 
 export function ReviewScreen() {
   const router = useRouter();
@@ -53,7 +54,7 @@ export function ReviewScreen() {
                 <Card style={styles.card}>
                   <View style={styles.copy}>
                     {subject && <Text numberOfLines={1} style={[styles.meta, { color: colors.textSecondary }]}>{subject}</Text>}
-                    <Text numberOfLines={2} style={[styles.preview, { color: colors.text }]}>{item.content.replace(/\s+/g, ' ').trim()}</Text>
+                    <Text numberOfLines={2} style={[styles.preview, { color: colors.text }]}>{previewText(item.content)}</Text>
                     <View style={styles.badges}><StatusBadge label={item.difficulty} /><StatusBadge label={item.source} /></View>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.accent} />

@@ -12,4 +12,5 @@ export const authApi = {
   forgotPassword: (lecturerCode: string) => api.post<{ status: string }>('/api/v1/auth/forgot-password', { lecturerCode }),
   verifyOtp: (input: { lecturerCode: string; otp: string }) => api.post<OtpVerification>('/api/v1/auth/verify-otp', input),
   resetPassword: (input: { lecturerCode: string; otp: string; newPassword: string }) => api.post<null>('/api/v1/auth/reset-password', input),
+  changePassword: (input: { currentPassword: string; newPassword: string }) => api.post<null>('/api/v1/auth/change-password', input),
 };

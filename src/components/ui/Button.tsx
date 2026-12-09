@@ -36,8 +36,8 @@ export function Button({ title, loading = false, variant = 'primary', icon, disa
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 48, borderRadius: radius.sm, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
+  base: { minHeight: 48, borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
   label: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: typography.label, lineHeight: 22, textAlign: 'center' },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.86 },
   disabled: { opacity: 0.55 },
 });

@@ -2,6 +2,7 @@ import { normalizeError } from '@/src/services/api';
 
 const messages: Record<string, string> = {
   INVALID_CREDENTIALS: 'Mã giảng viên hoặc mật khẩu không đúng.',
+  TOO_MANY_LOGIN_ATTEMPTS: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.',
   ACCOUNT_PENDING_APPROVAL: 'Tài khoản đang chờ Quản trị viên hệ thống phê duyệt.',
   ACCOUNT_REJECTED: 'Tài khoản đã bị từ chối.',
   ACCOUNT_LOCKED: 'Tài khoản đang bị khóa. Vui lòng liên hệ quản trị viên.',

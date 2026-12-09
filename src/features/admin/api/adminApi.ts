@@ -19,3 +19,9 @@ export const adminApi = {
   lock: (id: string) => api.post<AdminUser>(`/api/v1/users/${id}/lock`),
   unlock: (id: string) => api.post<AdminUser>(`/api/v1/users/${id}/unlock`),
 };
+
+export const adminUserActions = {
+  assignRole: (id: string, role: AdminRole) => api.put<AdminUser>(`/api/v1/users/${id}/role`, { role }),
+  assignFaculty: (id: string, facultyId: string) => api.put<AdminUser>(`/api/v1/users/${id}/faculty`, { facultyId }),
+  remove: (id: string) => api.delete<void>(`/api/v1/users/${id}`),
+};
