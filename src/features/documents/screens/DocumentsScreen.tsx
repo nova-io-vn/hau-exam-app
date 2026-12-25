@@ -1,7 +1,11 @@
 /* eslint-disable react-hooks/set-state-in-effect -- initial screen load is an intentional async resource subscription. */
 import { useCallback, useEffect, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { API_BASE_URL } from '@/src/config/env';
+import { api, getAccessToken } from '@/src/services/api';
+import { Alert, Modal, ScrollView, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppScreen, Card, StatusBadge } from '@/src/components/ui';
 import { AppHeader, EmptyState, ErrorState, LoadingIndicator } from '@/src/components/shared';
@@ -18,7 +22,44 @@ export function DocumentsScreen() {
   const [items, setItems] = useState<DocumentItem[]>([]); const [loading, setLoading] = useState(true); const [refreshing, setRefreshing] = useState(false); const [uploading, setUploading] = useState(false); const [error, setError] = useState<string | null>(null);
   const load = useCallback(async (refresh = false) => { if (refresh) setRefreshing(true); else setLoading(true); setError(null); try { setItems((await aiApi.documents()).items); } catch (cause) { setError(normalizeError(cause).message); } finally { setLoading(false); setRefreshing(false); } }, []);
   useEffect(() => { void load(); }, [load]);
-  async function upload() { const result = await DocumentPicker.getDocumentAsync({ type: FILE_TYPES, copyToCacheDirectory: true, multiple: false }); if (result.canceled) return; const file = result.assets[0]; setUploading(true); setError(null); try { await aiApi.uploadDocument({ uri: file.uri, name: file.name, mimeType: file.mimeType || 'application/octet-stream' }); await load(true); } catch (cause) { setError(normalizeError(cause).message); } finally { setUploading(false); } }
+  const [previewText, setPreviewText] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  async function preview(item: DocumentItem) {
+    setOpening(item.id);
+    setError(null);
+    try {
+      const path = '/api/v1/documents/' + item.id;
+      await api.get<DocumentItem>(path);
+      const token = getAccessToken();
+      const response = await fetch(API_BASE_URL + path + '/preview', {
+        credentials: 'include', headers: token ? { Authorization: 'Bearer ' + token } : {},
+      });
+      if (!response.ok) throw new Error();
+      const type = response.headers.get('content-type') || '';
+      if (type.startsWith('application/pdf')) {
+        if (!(await Sharing.isAvailableAsync())) throw new Error();
+        const file = new File(Paths.cache, item.id + '.pdf');
+        file.write(new Uint8Array(await response.arrayBuffer()));
+        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Mở tài liệu PDF' });
+      } else if (type.startsWith('text/plain')) {
+        setPreviewText((await response.text()) || 'Không có văn bản để xem.');
+      } else throw new Error();
+    } catch {
+      setError('Không mở được tài liệu. Hãy thử lại hoặc xem trên web.');
+    } finally { setOpening(null); }
+  }
+  function remove(item: DocumentItem) {
+    Alert.alert("Xóa tài liệu?", item.originalName + " sẽ bị gỡ khỏi thư viện và các cuộc trò chuyện. Kết quả đã tạo vẫn được giữ.", [
+      { text:"Hủy", style:"cancel" },
+      { text:"Xóa", style:"destructive", onPress:async () => {
+        setOpening(item.id);
+        try { await api.delete<void>("/api/v1/documents/"+item.id); await load(true); }
+        catch (reason) { setError(normalizeError(reason).message); }
+        finally { setOpening(null); }
+      }}
+    ]);
+  }
+  async function upload() { const result = await DocumentPicker.getDocumentAsync({ type: FILE_TYPES, copyToCacheDirectory: true, multiple: false }); if (result.canceled) return; const file = result.assets[0]; if ((file.size || 0) > 20971520) { setError("Tài liệu tối đa 20 MB."); return; } setUploading(true); setError(null); try { await aiApi.uploadDocument({ uri: file.uri, name: file.name, mimeType: file.mimeType || 'application/octet-stream' }); await load(true); } catch (cause) { setError(normalizeError(cause).message); } finally { setUploading(false); } }
   if (loading) return <AppScreen><AppHeader title="Tài liệu" subtitle="Tài liệu cho HAU EXAM AI" /><LoadingIndicator label="Đang tải tài liệu" /></AppScreen>;
   return <AppScreen>
     <AppHeader title="Thư viện học liệu" subtitle="Tài liệu phục vụ tạo câu hỏi và khai thác bằng AI" />
@@ -27,11 +68,17 @@ export function DocumentsScreen() {
       <Text style={[styles.uploadTitle, { color: colors.text }]}>{uploading ? 'Đang tải học liệu…' : 'Thêm tài liệu vào thư viện'}</Text>
       <Text style={[styles.uploadHelp, { color: colors.textSecondary }]}>PDF · DOCX · XLSX · PPTX · TXT · Markdown</Text>
       <View style={[styles.uploadButton, { backgroundColor: colors.accent }]}><Ionicons name="add" size={18} color="#fff"/><Text style={styles.uploadButtonText}>{uploading ? 'Đang xử lý' : 'Chọn tệp từ thiết bị'}</Text></View>
-      <Text style={[styles.uploadFootnote, { color: colors.textSecondary }]}>Tệp được gửi lên hệ thống và xuất hiện trong danh sách bên dưới.</Text>
+      <Text style={[styles.uploadFootnote, { color: colors.textSecondary }]}>Tối đa 20 MB mỗi tệp. Chọn tài liệu bên dưới để xem trước.</Text>
     </Pressable>
     {error && <ErrorState title={error} onRetry={() => void load()} />}
     <View style={styles.libraryHeading}><Text style={[styles.libraryTitle, { color: colors.text }]}>Tài liệu của tôi</Text><Text style={[styles.count, { color: colors.textSecondary }]}>{items.length}</Text></View>
-    <FlatList data={items} keyExtractor={item => item.id} contentContainerStyle={items.length ? styles.list : styles.empty} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.accent} />} renderItem={({ item }) => <Card style={styles.documentCard}><View style={styles.row}><View style={[styles.fileIcon, { backgroundColor: colors.accentSoft }]}><Text style={[styles.fileIconText, { color: colors.accent }]}>{extensionIcon(item.originalName)}</Text></View><View style={styles.copy}><Text numberOfLines={2} style={[styles.name, { color: colors.text }]}>{item.originalName}</Text><Text style={[styles.meta, { color: colors.textSecondary }]}>{item.contentType} · {(item.size / 1024).toFixed(1)} KB</Text></View><StatusBadge label="Sẵn sàng" tone="success" /></View></Card>} ListEmptyComponent={<EmptyState title="Chưa có tài liệu" description="Tải học liệu lên để dùng làm ngữ cảnh cho AI." />} />
+    <Modal visible={previewText !== null} onRequestClose={() => setPreviewText(null)} presentationStyle="pageSheet">
+      <AppScreen>
+        <Pressable onPress={() => setPreviewText(null)}><Text style={{color: colors.accent, padding: 16}}>Đóng bản xem trước</Text></Pressable>
+        <ScrollView><Text selectable style={{color: colors.text, padding: 16}}>{previewText}</Text></ScrollView>
+      </AppScreen>
+    </Modal>
+    <FlatList data={items} keyExtractor={item => item.id} contentContainerStyle={items.length ? styles.list : styles.empty} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.accent} />} renderItem={({ item }) => <View><Pressable accessibilityRole="button" disabled={!!opening} onPress={() => void preview(item)}><Card style={styles.documentCard}><View style={styles.row}><View style={[styles.fileIcon, { backgroundColor: colors.accentSoft }]}><Text style={[styles.fileIconText, { color: colors.accent }]}>{extensionIcon(item.originalName)}</Text></View><View style={styles.copy}><Text numberOfLines={2} style={[styles.name, { color: colors.text }]}>{item.originalName}</Text><Text style={[styles.meta, { color: colors.textSecondary }]}>{item.contentType} · {(item.size / 1024).toFixed(1)} KB</Text></View><StatusBadge label={opening === item.id ? "Đang mở…" : "Xem trước"} tone="success" /></View></Card></Pressable><Pressable disabled={!!opening} accessibilityRole="button" onPress={()=>remove(item)}><Text style={{padding:12,textAlign:"right",color:colors.accent}}>Xóa tài liệu</Text></Pressable></View>} ListEmptyComponent={<EmptyState title="Chưa có tài liệu" description="Tải học liệu lên để dùng làm ngữ cảnh cho AI." />} />
   </AppScreen>;
 }
 const styles = StyleSheet.create({ uploadCard: { alignItems: 'center', borderRadius: 24, borderStyle: 'dashed', borderWidth: 1, gap: spacing.sm, marginBottom: spacing.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.xl }, uploadIcon: { alignItems: 'center', borderRadius: 20, height: 58, justifyContent: 'center', width: 58 }, uploadTitle: { fontSize: typography.body, fontWeight: '700', textAlign: 'center' }, uploadHelp: { fontSize: typography.caption, textAlign: 'center' }, uploadButton: { alignItems: 'center', borderRadius: 22, flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs, minHeight: 42, paddingHorizontal: spacing.lg }, uploadButtonText: { color: '#fff', fontSize: typography.label, fontWeight: '700' }, uploadFootnote: { fontSize: 11, lineHeight: 16, textAlign: 'center' }, libraryHeading: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm }, libraryTitle: { flex: 1, fontSize: typography.body, fontWeight: '700' }, count: { fontSize: typography.caption, fontVariant: ['tabular-nums'] }, list: { gap: spacing.md, paddingTop: spacing.sm, paddingBottom: 110 }, empty: { flexGrow: 1, paddingTop: spacing.xl }, documentCard: { borderRadius: 18 }, row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md }, fileIcon: { alignItems: 'center', borderRadius: 13, height: 48, justifyContent: 'center', width: 54 }, fileIconText: { fontSize: 11, fontWeight: '800' }, copy: { flex: 1, minWidth: 0 }, name: { fontSize: typography.label, fontWeight: '700' }, meta: { fontSize: typography.caption, marginTop: spacing.xs } });

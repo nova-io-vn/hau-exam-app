@@ -15,7 +15,7 @@ import { kuteAdminApi, type KuteDocument } from '../api/systemApi';
 export function KuteDocumentsScreen() { return <RoleGate roles={['SYSTEM_ADMIN']}><KuteDocuments /></RoleGate>; }
 
 const EXTENSIONS = ['txt', 'md', 'pdf', 'docx', 'xlsx', 'pptx', 'doc', 'xls', 'ppt'];
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 20 * 1024 * 1024;
 const statusText: Record<string, string> = { READY: 'Sẵn sàng', PROCESSING: 'Đang xử lý', PENDING: 'Đang chờ', FAILED: 'Lỗi xử lý' };
 
 function KuteDocuments() {
@@ -78,7 +78,7 @@ function UploadSheet({ visible, onClose, onUploaded }: { visible: boolean; onClo
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
     if (!EXTENSIONS.includes(asset.name.split('.').pop()?.toLowerCase() ?? '')) { setError('Chỉ hỗ trợ TXT, MD, PDF và tệp Office (DOC/DOCX, XLS/XLSX, PPT/PPTX).'); return; }
-    if (asset.size && asset.size > MAX_BYTES) { setError('Tệp phải nhỏ hơn hoặc bằng 10 MB.'); return; }
+    if (asset.size && asset.size > MAX_BYTES) { setError('Tệp phải nhỏ hơn hoặc bằng 20 MB.'); return; }
     setFile(asset); setError(null);
     if (!title.trim()) setTitle(asset.name.replace(/\.[^.]+$/, ''));
   }
@@ -94,7 +94,7 @@ function UploadSheet({ visible, onClose, onUploaded }: { visible: boolean; onClo
     finally { setBusy(false); }
   }
 
-  return <BottomSheet visible={visible} title="Tải tài liệu cho Kute" description="PDF, Word, Excel, PowerPoint, TXT hoặc Markdown, tối đa 10 MB." onClose={busy ? () => undefined : onClose}
+  return <BottomSheet visible={visible} title="Tải tài liệu cho Kute" description="PDF, Word, Excel, PowerPoint, TXT hoặc Markdown, tối đa 20 MB." onClose={busy ? () => undefined : onClose}
     footer={<><Button style={styles.flex} variant="secondary" title="Hủy" disabled={busy} onPress={onClose} /><Button style={styles.flex} title="Tải lên và xử lý" loading={busy} onPress={() => void upload()} /></>}>
     <Pressable accessibilityRole="button" onPress={() => void pick()} style={[styles.drop, { borderColor: colors.border, backgroundColor: colors.muted }]}>
       <Ionicons name={file ? 'document-attach-outline' : 'cloud-upload-outline'} size={26} color={colors.accent} accessible={false} />

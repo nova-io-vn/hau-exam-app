@@ -19,7 +19,10 @@ export const aiApi = {
   jobs: (pageNumber = 0) => page('/api/v1/ai/jobs', pageNumber) as Promise<WorkspacePage<AiJob>>,
   createGeneration: (input: { documentId: string; count: number; difficulty?: string; topicId?: string; subjectId?: string; chapterId?: string; language?: 'VI'|'EN'; includeImages?: boolean }) => api.post<AiJob>('/api/v1/ai/generate/questions', input),
   createChat: (input: { documentId?: string; message: string }) => api.post<AiJob>('/api/v1/chat', input),
-  getJob: (id: string) => api.get<AiJob>(`/api/v1/ai/jobs/${id}`),
+  getJob: async (id: string) => {
+    const data = await api.get<AiJob & {summary?: AiJob; result?: unknown}>(`/api/v1/ai/jobs/${id}`);
+    return {...data.summary,...data};
+  },
   getResult: <T>(id: string) => api.get<T>(`/api/v1/ai/jobs/${id}/result`),
   conversations: () => api.get<Conversation[]>('/api/v1/ai/chat/conversations'),
   createConversation: () => api.post<Conversation>('/api/v1/ai/chat/conversations', {}),

@@ -50,6 +50,7 @@ const base = '/api/v1/support/conversations';
 const pageQuery = (size = 50) => `page=0&size=${size}`;
 
 export const supportChatApi = {
+  download: (id: string) => api.get<{url:string}>("/api/v1/support/attachments/"+id+"/download"),
   contacts: (keyword = '', role = '', facultyId = '') => {
     const query = new URLSearchParams();
     if (keyword.trim()) query.set('keyword', keyword.trim());
