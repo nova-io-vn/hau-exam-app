@@ -53,6 +53,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify Expo Router resolution
+        run: |
+          node <<'NODE'
+          const { createRequire } = require('node:module');
+          const expoRequire = createRequire(require.resolve('expo/package.json'));
+          const cliRequire = createRequire(expoRequire.resolve('@expo/cli'));
+          const renderRequire = createRequire(cliRequire.resolve('@expo/router-server/node/render.js'));
+
+          for (const name of ['expo-router', 'expo-linking']) {
+            const manifest = name + '/package.json';
+            if (require.resolve(manifest) !== renderRequire.resolve(manifest)) {
+              throw new Error(name + ': app uses ' + require(manifest).version +
+                ', but the Expo renderer uses ' + renderRequire(manifest).version +
+                ' from a separate installation. Check npm overrides and package-lock.json.');
+            }
+          }
+          NODE
+
       - name: Expo Doctor
         run: npx --yes expo-doctor@1.21.9
 
