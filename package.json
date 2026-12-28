@@ -54,9 +54,5 @@
     "eslint-config-expo": "~57.0.2",
     "typescript": "~6.0.3"
   },
-  "private": true,
-  "overrides": {
-    "expo-router": "~57.0.32",
-    "expo-linking": "~57.0.14"
-  }
+  "private": true
 }

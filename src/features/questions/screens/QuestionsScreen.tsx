@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect -- preserve existing async catalog-loading behavior. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { searchKey } from '@/src/utils/searchKey';
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { labelFor } from '@/src/utils/labels';
@@ -176,9 +177,11 @@ function QuestionCard({ question, subject, onPress }: { question: Question; subj
 function FilterSheet({ visible, filters, subjects, chapters, topics, onChange, onApply, onClear, onClose }: { visible: boolean; filters: QuestionFilters; subjects: CatalogItem[]; chapters: CatalogItem[]; topics: CatalogItem[]; onChange: (filters: QuestionFilters) => void; onApply: () => void; onClear: () => void; onClose: () => void }) {
   const styles = useStyles();
  
-  const [picker, setPicker] = useState<{ key: FilterKey; title: string; items: { value: string; label: string }[] } | null>(null);
-  const catalog = (key: 'subjectId' | 'chapterId' | 'topicId', title: string, items: CatalogItem[]) => setPicker({ key, title, items: items.map(item => ({ value: item.id, label: item.name })) });
-  const fixed = (key: Exclude<FilterKey, 'subjectId' | 'chapterId' | 'topicId'>, title: string) => setPicker({ key, title, items: fixedChoices[key].map(value => ({ value, label: labelFor(value) })) });
+  const [query, setQuery] = useState("");
+  const [picker, setPicker] = useState<{ key: FilterKey; title: string; items: { value: string; label: string; code?: string }[] } | null>(null);
+  const catalog = (key: 'subjectId' | 'chapterId' | 'topicId', title: string, items: CatalogItem[]) => { setQuery(""); setPicker({ key, title, items: items.map(item => ({ value: item.id, label: item.name, code: item.code })) }); };
+  const fixed = (key: Exclude<FilterKey, 'subjectId' | 'chapterId' | 'topicId'>, title: string) => { setQuery(""); setPicker({ key, title, items: fixedChoices[key].map(value => ({ value, label: labelFor(value) })) }); };
+  const matches = picker?.items.filter(item => searchKey(item.label + ' ' + (item.code ?? '')).includes(searchKey(query))) ?? [];
   function choose(value?: string) { if (!picker) return; const next: QuestionFilters = { ...filters, [picker.key]: value }; if (picker.key === 'subjectId') { next.chapterId = undefined; next.topicId = undefined; } if (picker.key === 'chapterId') next.topicId = undefined; onChange(next); setPicker(null); }
   function close() {
     setPicker(null);
@@ -193,11 +196,13 @@ function FilterSheet({ visible, filters, subjects, chapters, topics, onChange, o
           <Text accessibilityRole="header" style={styles.sheetTitle}>{picker?.title ?? 'Bộ lọc câu hỏi'}</Text>
           {picker ? (
             <>
+              <TextInput placeholder="Tìm kiếm…" accessibilityLabel="Tìm kiếm" autoCorrect={false} value={query} onChangeText={setQuery} style={[styles.choiceText, { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, borderColor: styles.choiceText.color }]} />
               <ScrollView keyboardShouldPersistTaps="handled">
                 <Pressable accessibilityRole="button" onPress={() => choose()} style={styles.choice}>
                   <Text style={styles.choiceText}>Tất cả</Text>
                 </Pressable>
-                {picker.items.map(item => (
+                {!matches.length && <Text style={styles.choiceText}>Không có kết quả phù hợp.</Text>}
+                {matches.map(item => (
                   <Pressable accessibilityRole="button" key={item.value} onPress={() => choose(item.value)} style={styles.choice}>
                     <Text style={styles.choiceText}>{item.label}</Text>
                   </Pressable>

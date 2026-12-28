@@ -49,13 +49,13 @@ async function refreshAccessToken() {
   return refreshPromise;
 }
 
-export type ApiRequestOptions = Omit<RequestInit, 'body'> & { body?: unknown; skipRefresh?: boolean };
+export type ApiRequestOptions = Omit<RequestInit, 'body'> & { body?: unknown; skipRefresh?: boolean; timeoutMs?: number };
 export async function request<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   try { assertApiConfigured(); } catch (error) { throw new ApiError({ kind: 'CONFIGURATION', code: 'COMMON_CONFIGURATION', message: (error as Error).message }); }
-  const { body, skipRefresh, headers, signal, ...fetchOptions } = options;
+  const { body, skipRefresh, headers, signal, timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
   let response: Response;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const abortFromCaller = () => controller.abort();
   signal?.addEventListener('abort', abortFromCaller, { once: true });
   try {

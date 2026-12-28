@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect -- forms reset when opened and data loads on input change, as in the existing screens. */
 import { useEffect, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { searchKey } from '@/src/utils/searchKey';
 import { Ionicons } from '@expo/vector-icons';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,13 +37,18 @@ export function BottomSheet({ visible, title, description, onClose, footer, chil
 export type Choice = { value: string; label: string; description?: string };
 
 /** Single-choice picker presented as a bottom sheet. */
-export function ChoiceSheet({ visible, title, choices, selected, onPick, onClose, emptyText = 'Không có lựa chọn nào.', searchable }: { visible: boolean; title: string; choices: Choice[]; selected?: string | null; onPick: (value: string) => void; onClose: () => void; emptyText?: string; searchable?: boolean }) {
+export function ChoiceSheet({ visible, title, choices, selected, onPick, onClose, emptyText = 'Không có lựa chọn nào.', searchable = true }: { visible: boolean; title: string; choices: Choice[]; selected?: string | null; onPick: (value: string) => void; onClose: () => void; emptyText?: string; searchable?: boolean }) {
   const colors = useThemeColors();
   const [query, setQuery] = useState('');
   useEffect(() => { if (visible) setQuery(''); }, [visible]);
-  const shown = useMemo(() => { const q = query.trim().toLowerCase(); return q ? choices.filter(choice => `${choice.label} ${choice.description ?? ''}`.toLowerCase().includes(q)) : choices; }, [choices, query]);
+  const shown = useMemo(() => { const q = searchKey(query);
+    if (!q) return choices;
+    return choices.filter(choice => {
+      const key = searchKey(choice.label + ' ' + (choice.description ?? ''));
+      return key.includes(q);
+    }); }, [choices, query]);
   return <BottomSheet visible={visible} title={title} onClose={onClose}>
-    {searchable && <TextInput accessibilityLabel='Tìm kiếm' placeholder='Tìm kiếm…' placeholderTextColor={colors.textSecondary} value={query} onChangeText={setQuery} style={[styles.search, { borderColor: colors.border, color: colors.text, backgroundColor: colors.muted }]} />}
+    {searchable && <TextInput autoCorrect={false} clearButtonMode='while-editing' accessibilityLabel='Tìm kiếm' placeholder='Tìm kiếm…' placeholderTextColor={colors.textSecondary} value={query} onChangeText={setQuery} style={[styles.search, { borderColor: colors.border, color: colors.text, backgroundColor: colors.muted }]} />}
     {shown.length === 0 && <Text style={[styles.description, { color: colors.textSecondary }]}>{query ? 'Không có kết quả phù hợp.' : emptyText}</Text>}
     {shown.map(choice => {
       const active = choice.value === selected;

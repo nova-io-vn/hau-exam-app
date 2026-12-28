@@ -14,7 +14,7 @@ export type SystemHelpResult={answer:string;actions:{type:'NAVIGATE';label:strin
 function page(path: string, pageNumber = 0) { return api.get<WorkspacePage<DocumentItem | AiJob>>(`${path}?page=${pageNumber}&size=20`); }
 
 export const aiApi = {
-  uploadDocument: (file: { uri: string; name: string; mimeType: string }) => { const form = new FormData(); form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob); return api.post<DocumentItem>('/api/v1/documents', form); },
+  uploadDocument: (file: { uri: string; name: string; mimeType: string; file?: File }) => { const form = new FormData(); if (file.file) form.append('file', file.file, file.name); else form.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob); return api.post<DocumentItem>('/api/v1/documents', form, { timeoutMs: 180000 }); },
   documents: (pageNumber = 0) => page('/api/v1/documents', pageNumber) as Promise<WorkspacePage<DocumentItem>>,
   jobs: (pageNumber = 0) => page('/api/v1/ai/jobs', pageNumber) as Promise<WorkspacePage<AiJob>>,
   createGeneration: (input: { documentId: string; count: number; difficulty?: string; topicId?: string; subjectId?: string; chapterId?: string; language?: 'VI'|'EN'; includeImages?: boolean }) => api.post<AiJob>('/api/v1/ai/generate/questions', input),

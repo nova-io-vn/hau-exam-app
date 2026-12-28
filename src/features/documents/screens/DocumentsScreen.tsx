@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect -- initial screen load is an intentional async resource subscription. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -14,6 +14,7 @@ import { normalizeError } from '@/src/services/api/errors';
 import { useThemeColors } from '@/src/theme/useThemeColors';
 import { spacing, typography } from '@/src/theme/tokens';
 
+const MAX_DOCUMENT_BYTES = 30 * 1024 * 1024;
 const FILE_TYPES = ['text/plain', 'text/markdown', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
 const extensionIcon = (name: string) => name.toLowerCase().endsWith('.pdf') ? 'PDF' : name.toLowerCase().endsWith('.docx') ? 'DOCX' : name.toLowerCase().endsWith('.xlsx') ? 'XLSX' : name.toLowerCase().endsWith('.pptx') ? 'PPTX' : name.toLowerCase().endsWith('.md') ? 'MD' : 'TXT';
 
@@ -59,17 +60,57 @@ export function DocumentsScreen() {
       }}
     ]);
   }
-  async function upload() { const result = await DocumentPicker.getDocumentAsync({ type: FILE_TYPES, copyToCacheDirectory: true, multiple: false }); if (result.canceled) return; const file = result.assets[0]; if ((file.size || 0) > 20971520) { setError("Tài liệu tối đa 20 MB."); return; } setUploading(true); setError(null); try { await aiApi.uploadDocument({ uri: file.uri, name: file.name, mimeType: file.mimeType || 'application/octet-stream' }); await load(true); } catch (cause) { setError(normalizeError(cause).message); } finally { setUploading(false); } }
+  const uploadLock = useRef(false);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [uploadSummary, setUploadSummary] = useState('');
+  async function upload() {
+    if (uploadLock.current) return;
+    uploadLock.current = true;
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: FILE_TYPES, copyToCacheDirectory: true, multiple: true,
+      });
+      if (picked.canceled) return;
+      setUploading(true);
+      setError(null);
+      setUploadSummary('');
+      const failures: string[] = [];
+      let saved = 0;
+      for (const [index, file] of picked.assets.entries()) {
+        setUploadProgress(`Đang tải ${index + 1}/${picked.assets.length} · ${file.name}`);
+        try {
+          if (file.size === 0) throw new Error('Tệp không có nội dung.');
+          if ((file.size ?? 0) > MAX_DOCUMENT_BYTES) throw new Error('Tài liệu tối đa 30 MB.');
+          await aiApi.uploadDocument({ uri: file.uri, name: file.name, mimeType: file.mimeType || 'application/octet-stream', file: file.file });
+          saved++;
+        } catch (cause) {
+          failures.push(`${file.name}: ${cause instanceof Error ? cause.message : normalizeError(cause).message}`);
+        }
+      }
+      if (saved) {
+        await load(true);
+        setUploadSummary(`Đã tải lên ${saved}/${picked.assets.length} tài liệu.`);
+      }
+      if (failures.length) setError(failures.join(' · '));
+    } catch (cause) {
+      setError(normalizeError(cause).message);
+    } finally {
+      uploadLock.current = false;
+      setUploading(false);
+      setUploadProgress('');
+    }
+  }
   if (loading) return <AppScreen><AppHeader title="Tài liệu" subtitle="Tài liệu cho HAU EXAM AI" /><LoadingIndicator label="Đang tải tài liệu" /></AppScreen>;
   return <AppScreen>
     <AppHeader title="Thư viện học liệu" subtitle="Tài liệu phục vụ tạo câu hỏi và khai thác bằng AI" />
     <Pressable accessibilityRole="button" accessibilityLabel="Chọn tài liệu để tải lên" onPress={() => void upload()} disabled={uploading} style={({ pressed }) => [styles.uploadCard, { backgroundColor: pressed ? colors.accentSoft : colors.surface, borderColor: colors.border }]}>
       <View style={[styles.uploadIcon, { backgroundColor: colors.accentSoft }]}><Ionicons name="cloud-upload-outline" size={28} color={colors.accent} /></View>
-      <Text style={[styles.uploadTitle, { color: colors.text }]}>{uploading ? 'Đang tải học liệu…' : 'Thêm tài liệu vào thư viện'}</Text>
+      <Text style={[styles.uploadTitle, { color: colors.text }]}>{uploading ? uploadProgress : 'Thêm tài liệu vào thư viện'}</Text>
       <Text style={[styles.uploadHelp, { color: colors.textSecondary }]}>PDF · DOCX · XLSX · PPTX · TXT · Markdown</Text>
       <View style={[styles.uploadButton, { backgroundColor: colors.accent }]}><Ionicons name="add" size={18} color="#fff"/><Text style={styles.uploadButtonText}>{uploading ? 'Đang xử lý' : 'Chọn tệp từ thiết bị'}</Text></View>
-      <Text style={[styles.uploadFootnote, { color: colors.textSecondary }]}>Tối đa 20 MB mỗi tệp. Chọn tài liệu bên dưới để xem trước.</Text>
+      <Text style={[styles.uploadFootnote, { color: colors.textSecondary }]}>Có thể chọn nhiều tệp, tối đa 30 MB mỗi tệp.</Text>
     </Pressable>
+    {uploadSummary ? <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>{uploadSummary}</Text> : null}
     {error && <ErrorState title={error} onRetry={() => void load()} />}
     <View style={styles.libraryHeading}><Text style={[styles.libraryTitle, { color: colors.text }]}>Tài liệu của tôi</Text><Text style={[styles.count, { color: colors.textSecondary }]}>{items.length}</Text></View>
     <Modal visible={previewText !== null} onRequestClose={() => setPreviewText(null)} presentationStyle="pageSheet">
